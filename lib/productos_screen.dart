@@ -4,6 +4,7 @@ import 'package:badges/badges.dart' as badges;
 import 'carrito_screen.dart';
 import 'producto_detalle_screen.dart';
 import 'carrito_global.dart';
+import 'perfil_screen.dart'; // Asegúrate de que la ruta sea correcta
 
 class ProductosScreen extends StatefulWidget {
   @override
@@ -15,7 +16,6 @@ class _ProductosScreenState extends State<ProductosScreen>
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = "";
 
-  // ✅ Quitar tildes para buscar
   String quitarAcentos(String texto) {
     const acentos = {
       'á': 'a',
@@ -143,6 +143,16 @@ class _ProductosScreenState extends State<ProductosScreen>
     setState(() {});
   }
 
+  void _abrirPerfil() {
+    // Abre la pantalla de perfil real desde perfil_screen.dart
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const PerfilScreen(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final Color turquesa = Colors.teal.shade400;
@@ -150,7 +160,6 @@ class _ProductosScreenState extends State<ProductosScreen>
     return SafeArea(
       child: Column(
         children: [
-          // ✅ Encabezado
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
@@ -161,36 +170,55 @@ class _ProductosScreenState extends State<ProductosScreen>
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
                         color: turquesa)),
-                ScaleTransition(
-                  scale: Tween<double>(begin: 1, end: 1.3).animate(
-                    CurvedAnimation(
-                        parent: _animController, curve: Curves.easeOutBack),
-                  ),
-                  child: GestureDetector(
-                    onTap: _abrirCarrito,
-                    child: badges.Badge(
-                      showBadge: _totalItemsEnCarrito() > 0,
-                      position: badges.BadgePosition.topEnd(top: -10, end: -6),
-                      badgeContent: Text(
-                        _totalItemsEnCarrito().toString(),
-                        style:
-                            const TextStyle(color: Colors.white, fontSize: 12),
+                Row(
+                  children: [
+                    // Icono de usuario
+                    GestureDetector(
+                      onTap: _abrirPerfil,
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 12),
+                        child: CircleAvatar(
+                          radius: 18,
+                          backgroundColor: turquesa,
+                          child: const Icon(Icons.person, color: Colors.white),
+                        ),
                       ),
-                      badgeStyle: badges.BadgeStyle(
-                        badgeColor: Colors.redAccent,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 3),
-                      ),
-                      child: Icon(Icons.shopping_cart,
-                          size: 32, color: turquesa),
                     ),
-                  ),
+
+                    // Carrito
+                    ScaleTransition(
+                      scale: Tween<double>(begin: 1, end: 1.3).animate(
+                        CurvedAnimation(
+                            parent: _animController, curve: Curves.easeOutBack),
+                      ),
+                      child: GestureDetector(
+                        onTap: _abrirCarrito,
+                        child: badges.Badge(
+                          showBadge: _totalItemsEnCarrito() > 0,
+                          position:
+                              badges.BadgePosition.topEnd(top: -10, end: -6),
+                          badgeContent: Text(
+                            _totalItemsEnCarrito().toString(),
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 12),
+                          ),
+                          badgeStyle: badges.BadgeStyle(
+                            badgeColor: Colors.redAccent,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 3),
+                          ),
+                          child:
+                              Icon(Icons.shopping_cart, size: 32, color: turquesa),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
 
-          // ✅ Buscador
+          // Buscador
           Padding(
             padding: const EdgeInsets.all(10),
             child: TextField(
@@ -216,7 +244,7 @@ class _ProductosScreenState extends State<ProductosScreen>
             ),
           ),
 
-          // ✅ Lista de Productos
+          // Lista de Productos
           Expanded(
             child: RefreshIndicator(
               onRefresh: _onRefresh,
@@ -295,7 +323,6 @@ class _ProductosScreenState extends State<ProductosScreen>
                                     ),
                                   ),
 
-                                  // ✅ Nombre con espacio fijo de 2 líneas
                                   Padding(
                                     padding: const EdgeInsets.all(8.0),
                                     child: SizedBox(
