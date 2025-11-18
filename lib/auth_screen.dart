@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'pago_screen.dart';
+import 'carrito_screen.dart';
 
 class AuthScreen extends StatefulWidget {
   final bool fromCart;
@@ -111,13 +111,12 @@ class _AuthScreenState extends State<AuthScreen> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) => PagoScreen(
-            usuarioData: usuarioData,
-            productos: List<Map<String, dynamic>>.from(widget.productos!),
-            subtotal: widget.total!,
+          builder: (context) => CarritoScreen(
+            initialCart: List.from(widget.productos!),
           ),
         ),
       );
+
     } else {
       Navigator.pop(context);
     }
