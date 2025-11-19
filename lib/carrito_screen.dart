@@ -15,12 +15,14 @@ class CarritoScreen extends StatefulWidget {
 class _CarritoScreenState extends State<CarritoScreen> {
   late List<Map<String, dynamic>> _cart;
   bool _processing = false;
-  String? _metodoPagoSeleccionado; // <-- Método de pago seleccionado
+  User? _usuario;
+  String? _metodoPagoSeleccionado; // Null inicialmente
 
   @override
   void initState() {
     super.initState();
     _cart = List.from(widget.initialCart);
+    _usuario = FirebaseAuth.instance.currentUser;
   }
 
   void _actualizarCantidad(int index, int nuevaCantidad) {
@@ -47,19 +49,26 @@ class _CarritoScreenState extends State<CarritoScreen> {
   }
 
   Future<void> _confirmarPago() async {
-    final usuario = FirebaseAuth.instance.currentUser;
-    if (usuario == null) return;
+    if (_usuario == null) return;
+
+    if (_metodoPagoSeleccionado == null || _metodoPagoSeleccionado == "No hay método de pago") {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Por favor, escoge un método de pago")),
+      );
+      return;
+    }
 
     setState(() => _processing = true);
 
     try {
-      final uid = usuario.uid;
+      final uid = _usuario!.uid;
       final pedidoData = {
         'fecha': FieldValue.serverTimestamp(),
         'subtotal': _calcularSubtotal(),
         'igv': _calcularIgv(),
         'total': _calcularTotal(),
         'estado': 'Pendiente',
+        'metodoPago': _metodoPagoSeleccionado,
         'productos': _cart,
       };
 
@@ -83,14 +92,13 @@ class _CarritoScreenState extends State<CarritoScreen> {
         const SnackBar(content: Text("Pedido confirmado 🎉")),
       );
 
-      Navigator.pop(context); // Regresa al catálogo
+      Navigator.pop(context, "reload"); // Regresa al catálogo
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("Error: $e")),
       );
     } finally {
       if (mounted) setState(() => _processing = false);
-      _metodoPagoSeleccionado = null; // Limpiamos después del pedido
     }
   }
 
@@ -98,8 +106,7 @@ class _CarritoScreenState extends State<CarritoScreen> {
     final usuario = FirebaseAuth.instance.currentUser;
 
     if (usuario == null) {
-      // No logueado: ir a AuthScreen
-      final result = await Navigator.push(
+      await Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => AuthScreen(
@@ -110,143 +117,28 @@ class _CarritoScreenState extends State<CarritoScreen> {
         ),
       );
 
-      if (result == true) {
-        // Después del login exitoso, mostramos método solo si no está seleccionado
-        if (_metodoPagoSeleccionado == null) _mostrarMetodoPago();
-      }
+      setState(() {
+        _usuario = FirebaseAuth.instance.currentUser;
+      });
       return;
     }
 
-    // Ya logueado: mostramos método solo si no está seleccionado
-    if (_metodoPagoSeleccionado == null) _mostrarMetodoPago();
+    _confirmarPago();
   }
 
-  void _mostrarMetodoPago() {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          elevation: 10,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Seleccionar Método de Pago',
-                  style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.teal.shade700),
-                ),
-                const SizedBox(height: 15),
-                _metodoPagoItem('Tarjeta de Crédito', Icons.credit_card),
-                _metodoPagoItem('Transferencia Bancaria', Icons.account_balance),
-                _metodoPagoItem('PayPal', Icons.account_balance_wallet),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _metodoPagoItem(String nombre, IconData icono) {
-    return InkWell(
-      onTap: () {
-        Navigator.pop(context);
-        _mostrarConfirmacionPago(nombre);
-      },
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-        decoration: BoxDecoration(
-          color: Colors.teal.shade50,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(color: Colors.black12, blurRadius: 4, offset: const Offset(0, 2)),
-          ],
-        ),
-        child: Row(
-          children: [
-            Icon(icono, color: Colors.teal.shade700),
-            const SizedBox(width: 12),
-            Text(nombre, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _mostrarConfirmacionPago(String metodoPago) {
-    _metodoPagoSeleccionado = metodoPago; // Guardamos método seleccionado
-    showDialog(
-      context: context,
-      builder: (context) {
-        return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          elevation: 10,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Confirmar Compra',
-                  style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.teal.shade700),
-                ),
-                const SizedBox(height: 15),
-                Text(
-                  '¿Deseas confirmar la compra con el método de pago: $metodoPago?',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () => Navigator.pop(context),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.grey.shade300,
-                          foregroundColor: Colors.black87,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        child: const Text('Cancelar', style: TextStyle(fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                    const SizedBox(width: 15),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          _confirmarPago();
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.teal.shade400,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        child: const Text(
-                          'Confirmar',
-                          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+  Widget _iconoMetodoPago(String metodo) {
+    switch (metodo) {
+      case 'Tarjeta de Crédito':
+        return const Icon(Icons.credit_card, color: Colors.teal, size: 32);
+      case 'Transferencia Bancaria':
+        return const Icon(Icons.account_balance, color: Colors.teal, size: 32);
+      case 'PayPal':
+        return const Icon(Icons.phone_android, color: Colors.teal, size: 32);
+      case 'No hay método de pago':
+        return const Icon(Icons.close, color: Colors.red, size: 32);
+      default:
+        return const SizedBox(width: 40, height: 40);
+    }
   }
 
   @override
@@ -285,6 +177,80 @@ class _CarritoScreenState extends State<CarritoScreen> {
             )
           : Column(
               children: [
+                if (_usuario != null)
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.grey[100],
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        const CircleAvatar(
+                          radius: 20,
+                          backgroundColor: Colors.teal,
+                          child: Icon(Icons.person, color: Colors.white),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            "Bienvenido ${_usuario!.email}",
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                // Desplegable de método de pago solo si está logueado
+                if (_usuario != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            value: _metodoPagoSeleccionado,
+                            hint: const Text("Selecciona un método de pago"),
+                            items: const [
+                              DropdownMenuItem(
+                                  value: 'No hay método de pago',
+                                  child: Text('No hay método de pago')),
+                              DropdownMenuItem(
+                                  value: 'Tarjeta de Crédito',
+                                  child: Text('Tarjeta de Crédito')),
+                              DropdownMenuItem(
+                                  value: 'Transferencia Bancaria',
+                                  child: Text('Transferencia Bancaria')),
+                              DropdownMenuItem(value: 'PayPal', child: Text('PayPal')),
+                            ],
+                            onChanged: (valor) {
+                              setState(() => _metodoPagoSeleccionado = valor);
+                            },
+                            decoration: const InputDecoration(
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        _metodoPagoSeleccionado != null
+                            ? _iconoMetodoPago(_metodoPagoSeleccionado!)
+                            : const SizedBox(
+                                width: 40,
+                                height: 40,
+                                child: Center(
+                                  child: Text(
+                                    "Escoge\nMétodo",
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: Colors.grey, fontSize: 10),
+                                  ),
+                                ),
+                              ),
+                      ],
+                    ),
+                  ),
+
                 Expanded(
                   child: ListView.builder(
                     padding: const EdgeInsets.all(14),
@@ -309,7 +275,8 @@ class _CarritoScreenState extends State<CarritoScreen> {
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(12),
                                 child: imagen.isNotEmpty
-                                    ? Image.network(imagen, width: 85, height: 85, fit: BoxFit.cover)
+                                    ? Image.network(imagen,
+                                        width: 85, height: 85, fit: BoxFit.cover)
                                     : Container(
                                         width: 85,
                                         height: 85,
@@ -322,26 +289,44 @@ class _CarritoScreenState extends State<CarritoScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(nombre, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+                                    Text(nombre,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700, fontSize: 17)),
                                     const SizedBox(height: 4),
                                     Text('S/. ${precio.toStringAsFixed(2)} c/u',
-                                        style: const TextStyle(color: Colors.grey, fontSize: 14)),
+                                        style: const TextStyle(
+                                            color: Colors.grey, fontSize: 14)),
                                     const SizedBox(height: 10),
                                     Row(
                                       children: [
-                                        _circleBtn(icon: Icons.remove, color: Colors.redAccent, onTap: () => _actualizarCantidad(i, cantidad - 1)),
+                                        _circleBtn(
+                                            icon: Icons.remove,
+                                            color: Colors.redAccent,
+                                            onTap: () =>
+                                                _actualizarCantidad(i, cantidad - 1)),
                                         Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                                          child: Text('$cantidad', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                          padding:
+                                              const EdgeInsets.symmetric(horizontal: 10),
+                                          child: Text('$cantidad',
+                                              style: const TextStyle(
+                                                  fontSize: 18,
+                                                  fontWeight: FontWeight.bold)),
                                         ),
-                                        _circleBtn(icon: Icons.add, color: Colors.green, onTap: () => _actualizarCantidad(i, cantidad + 1)),
+                                        _circleBtn(
+                                            icon: Icons.add,
+                                            color: Colors.green,
+                                            onTap: () =>
+                                                _actualizarCantidad(i, cantidad + 1)),
                                       ],
                                     ),
                                   ],
                                 ),
                               ),
                               Text('S/. ${total.toStringAsFixed(2)}',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: turquesa)),
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 17,
+                                      color: turquesa)),
                             ],
                           ),
                         ),
@@ -354,7 +339,10 @@ class _CarritoScreenState extends State<CarritoScreen> {
                     color: Colors.white,
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
                     boxShadow: [
-                      BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 8, offset: const Offset(0, -3)),
+                      BoxShadow(
+                          color: Colors.black.withOpacity(0.08),
+                          blurRadius: 8,
+                          offset: const Offset(0, -3)),
                     ],
                   ),
                   padding: const EdgeInsets.all(20),
@@ -368,25 +356,35 @@ class _CarritoScreenState extends State<CarritoScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text("TOTAL", style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
+                          const Text("TOTAL",
+                              style: TextStyle(
+                                  fontSize: 23, fontWeight: FontWeight.w800)),
                           Text("S/. ${_calcularTotal().toStringAsFixed(2)}",
-                              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: turquesa)),
+                              style: TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w900,
+                                  color: turquesa)),
                         ],
                       ),
                       const SizedBox(height: 22),
                       SizedBox(
                         height: 55,
                         child: ElevatedButton(
-                          onPressed: _cart.isEmpty || _processing ? null : _procesoPago,
+                          onPressed:
+                              _cart.isEmpty || _processing ? null : _procesoPago,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: turquesa,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14)),
                             elevation: 4,
                           ),
                           child: _processing
                               ? const CircularProgressIndicator(color: Colors.white)
                               : const Text("Confirmar Pedido",
-                                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.white)),
+                                  style: TextStyle(
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white)),
                         ),
                       ),
                     ],
@@ -403,12 +401,14 @@ class _CarritoScreenState extends State<CarritoScreen> {
       children: [
         Text(label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
         Text("S/. ${value.toStringAsFixed(2)}",
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Colors.black87)),
+            style: const TextStyle(
+                fontSize: 17, fontWeight: FontWeight.w600, color: Colors.black87)),
       ],
     );
   }
 
-  Widget _circleBtn({required IconData icon, required Color color, required VoidCallback onTap}) {
+  Widget _circleBtn(
+      {required IconData icon, required Color color, required VoidCallback onTap}) {
     return Container(
       decoration: BoxDecoration(
         color: color,

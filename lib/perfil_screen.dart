@@ -111,9 +111,17 @@ class _PerfilScreenState extends State<PerfilScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_logueado ? "Administrador" : "Login"),
-        backgroundColor: turquesa,
+      backgroundColor: turquesa,
+      centerTitle: true,
+      title: Text(
+        _logueado ? "Administrador" : "Login",
+        style: TextStyle(
+          fontSize: 22,               // estilo Catálogo
+          fontWeight: FontWeight.bold,
+          color: Colors.white,        // color blanco
+        ),
       ),
+    ),
       body: SafeArea(
         child: _logueado
             ? Column(
